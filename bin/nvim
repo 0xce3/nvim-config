@@ -8,6 +8,25 @@ if [[ "${NVIM_LAUNCHER_SNAPSHOT:-}" != "$0" ]]; then
 fi
 unset NVIM_LAUNCHER_SNAPSHOT
 
+# WSL appends the Windows PATH (/mnt/<drive>/...). Every failed executable
+# lookup then scans those slow drives, which doubles Neovim's startup time.
+# Keep only system32 and PowerShell, which nvim-open/nvim-download/nvim-dev use.
+if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
+  filtered_path=""
+  IFS=: read -ra path_entries <<< "$PATH"
+  for entry in "${path_entries[@]}"; do
+    shopt -s nocasematch
+    if [[ "$entry" =~ ^/mnt/[a-z]/ && ! "$entry" =~ ^/mnt/[a-z]/windows/system32(/windowspowershell/v1\.0)?/?$ ]]; then
+      shopt -u nocasematch
+      continue
+    fi
+    shopt -u nocasematch
+    filtered_path="${filtered_path:+$filtered_path:}$entry"
+  done
+  export PATH="$filtered_path"
+  unset filtered_path path_entries entry
+fi
+
 # Run from the project directory, outside Neovim: `nvim --restart [dir]`
 # stops and starts the devcontainer (no rebuild) and attaches to it; `nvim --shutdown [dir]` stops it.
 dev_command=""
