@@ -4,7 +4,7 @@ return {
     event = { "BufReadPost", "BufNewFile" },
     dependencies = { "kevinhwang91/nvim-hlslens" },
     opts = {
-      handlers = {
+      providers = {
         cursor = true,
         diagnostic = true,
         gitsigns = true,
