@@ -4,6 +4,23 @@ return {
     init = function()
       local cwd_before_session_load
 
+      local function show_restored_file()
+        if vim.api.nvim_buf_get_name(0) ~= "" or vim.bo.buftype ~= "" or vim.bo.modified then return end
+        if vim.api.nvim_buf_line_count(0) ~= 1 or vim.fn.getline(1) ~= "" then return end
+
+        -- Resession can restore the tab's buffers without a file for its window.
+        for _, buf in ipairs(vim.t.bufs or {}) do
+          if
+            vim.fn.buflisted(buf) == 1
+            and vim.bo[buf].buftype == ""
+            and vim.fn.filereadable(vim.api.nvim_buf_get_name(buf)) == 1
+          then
+            vim.cmd.buffer({ args = { tostring(buf) }, mods = { keepjumps = true } })
+            return
+          end
+        end
+      end
+
       local function reload_blank_file_buffers()
         local reloaded = {}
         for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
@@ -67,7 +84,10 @@ return {
             vim.cmd.tcd({ args = { workspace } })
           end
 
-          vim.schedule(reload_blank_file_buffers)
+          vim.schedule(function()
+            show_restored_file()
+            reload_blank_file_buffers()
+          end)
           vim.defer_fn(reload_blank_file_buffers, 50)
         end,
         desc = "Finish restoring session file buffers",
