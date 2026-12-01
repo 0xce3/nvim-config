@@ -39,7 +39,33 @@ local function project_header()
   local state = #status == 0 and "clean" or (#status .. " changed")
   local language_text = #languages > 0 and table.concat(languages, ", ") or "unknown"
 
-  return table.concat({
+  local rows = {
+    { "PROJECT", project },
+    { "BRANCH", branch ~= "" and branch or "detached HEAD" },
+    { "STATUS", state },
+    { "LANGUAGES", language_text },
+  }
+  local max_value = 60
+  local label_width, value_width = 0, 0
+  for _, row in ipairs(rows) do
+    if vim.fn.strdisplaywidth(row[2]) > max_value then
+      row[2] = vim.fn.strcharpart(row[2], 0, max_value - 1) .. "…"
+    end
+    label_width = math.max(label_width, #row[1])
+    value_width = math.max(value_width, vim.fn.strdisplaywidth(row[2]))
+  end
+  value_width = math.max(value_width, 40)
+  local inner = label_width + value_width + 5
+  local box = { "╭" .. string.rep("─", inner) .. "╮" }
+  for _, row in ipairs(rows) do
+    box[#box + 1] = "│  "
+      .. row[1] .. string.rep(" ", label_width - #row[1] + 1)
+      .. row[2] .. string.rep(" ", value_width - vim.fn.strdisplaywidth(row[2]) + 2)
+      .. "│"
+  end
+  box[#box + 1] = "╰" .. string.rep("─", inner) .. "╯"
+
+  local lines = {
     "  ██████   █████ █████   █████ █████ ██████   ██████",
     "  ▒▒██████ ▒▒███ ▒▒███   ▒▒███ ▒▒███ ▒▒██████ ██████ ",
     "   ▒███▒███ ▒███  ▒███    ▒███  ▒███  ▒███▒█████▒███ ",
@@ -49,13 +75,9 @@ local function project_header()
     "   █████  ▒▒█████    ▒▒███      █████ █████     █████",
     "  ▒▒▒▒▒    ▒▒▒▒▒      ▒▒▒      ▒▒▒▒▒ ▒▒▒▒▒     ▒▒▒▒▒ ",
     "",
-    "  +------------------------------------------------------------+",
-    "  |  PROJECT   " .. project .. string.rep(" ", math.max(1, 42 - #project)) .. "|",
-    "  |  BRANCH    " .. (branch ~= "" and branch or "detached HEAD") .. string.rep(" ", math.max(1, 42 - #(branch ~= "" and branch or "detached HEAD"))) .. "|",
-    "  |  STATUS    " .. state .. string.rep(" ", math.max(1, 42 - #state)) .. "|",
-    "  |  LANGUAGES " .. language_text .. string.rep(" ", math.max(1, 42 - #language_text)) .. "|",
-    "  +------------------------------------------------------------+",
-  }, "\n")
+  }
+  vim.list_extend(lines, box)
+  return table.concat(lines, "\n")
 end
 
 return {
