@@ -37,6 +37,8 @@ vim.keymap.set("t", "<C-q>", [[<C-\><C-n>]], { silent = true, desc = "Leave term
 vim.keymap.set({ "n", "x", "o" }, "ö", "^", { desc = "First non-blank character" })
 vim.keymap.set({ "n", "x", "o" }, "ä", "$", { desc = "End of line" })
 vim.keymap.set("n", "4", "$", { desc = "End of line" })
+vim.keymap.set("n", "<leader>mm", "ma", { desc = "Remember position (mark a)" })
+vim.keymap.set("n", "<leader>mj", "`a", { desc = "Jump to remembered position (mark a)" })
 
 vim.opt.rtp:prepend(vim.fn.stdpath("data") .. "/site")
 
