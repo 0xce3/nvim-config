@@ -85,7 +85,7 @@ class TmuxTest(unittest.TestCase):
                 "-F",
                 "#{window_index}:#{window_name}",
             ).stdout.splitlines(),
-            ["1:nvim", "2:tasks", "3:bash"],
+            ["1:nvim", "2:tasks", "3:bash", "4:pytest"],
         )
         self.assertEqual(
             module.tmux(
@@ -166,7 +166,7 @@ class TmuxTest(unittest.TestCase):
                 "-F",
                 "#{window_index}:#{window_name}",
             ).stdout.splitlines(),
-            ["1:nvim", "2:tasks", "3:bash"],
+            ["1:nvim", "2:tasks", "3:bash", "4:pytest"],
         )
         self.assertEqual(
             len(
@@ -339,7 +339,7 @@ class TmuxTest(unittest.TestCase):
         self.assertEqual(output.read_text().strip(), str(nested))
 
     def test_ctrl_digit_sequences_select_windows_without_prefix(self):
-        for index in range(4, 10):
+        for index in range(5, 10):
             module.tmux("new-window", "-d", "-t", f"{self.session}:{index}", "sleep 60")
         master, slave = pty.openpty()
         process = subprocess.Popen(

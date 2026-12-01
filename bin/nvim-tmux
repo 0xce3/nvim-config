@@ -32,7 +32,7 @@ def configure_window(target):
     ):
         tmux("set-window-option", "-t", target, option, value)
     name = tmux("display-message", "-p", "-t", target, "#{window_name}").stdout.strip()
-    scrolling = name in ("bash", "tasks")
+    scrolling = name in ("bash", "tasks", "pytest")
     history = int(
         tmux("display-message", "-p", "-t", target, "#{history_size}").stdout.strip()
     )
@@ -71,7 +71,7 @@ def update_scrollbars(session, previous):
     windows = {}
     for pane in panes:
         window, name, history = pane.split("\t", 2)
-        if name in ("bash", "tasks"):
+        if name in ("bash", "tasks", "pytest"):
             windows[window] = windows.get(window, False) or int(history) > 0
     for window, visible in windows.items():
         if previous.get(window) != visible:
@@ -87,6 +87,18 @@ def update_scrollbars(session, previous):
     previous.update(windows)
 
 
+def create_shell_window(session, index, name, root):
+    tmux(
+        "new-window", "-d", "-t", f"{session}:{index}", "-n", name, "-c", str(root), "bash -il"
+    )
+    tmux("set-window-option", "-t", f"{session}:{index}", "automatic-rename", "off")
+    tmux("set-window-option", "-t", f"{session}:{index}", "allow-rename", "off")
+
+
+# Bridge actions that run a command in a dedicated window: (index, name).
+RUN_WINDOWS = {"task": (2, "tasks"), "pytest": (4, "pytest")}
+
+
 def configure_keys():
     # Windows Terminal sends Ctrl+digits as distinct CSI-u key sequences.
     tmux("unbind-key", "-n", "C-0")
@@ -96,7 +108,11 @@ def configure_keys():
     tmux("bind-key", "-n", "C-Right", "next-window")
 
     bash_window = "#{==:#{window_name},bash}"
-    scroll_window = "#{||:" + bash_window + ",#{==:#{window_name},tasks}}"
+    scroll_window = (
+        "#{||:#{||:"
+        + bash_window
+        + ",#{==:#{window_name},tasks}},#{==:#{window_name},pytest}}"
+    )
     tmux(
         "bind-key",
         "-n",
@@ -305,6 +321,7 @@ def launch(target):
         )
         tmux("set-window-option", "-t", f"{session}:3", "automatic-rename", "off")
         tmux("set-window-option", "-t", f"{session}:3", "allow-rename", "off")
+        create_shell_window(session, 4, "pytest", root)
         tmux("select-window", "-t", f"{session}:1")
         configure_lifecycle(session)
         tmux("set-option", "-t", session, "@nvim_ready", "1")
@@ -384,6 +401,8 @@ def launch(target):
             )
             tmux("set-window-option", "-t", f"{session}:3", "automatic-rename", "off")
             tmux("set-window-option", "-t", f"{session}:3", "allow-rename", "off")
+        if "4" not in window_names:
+            create_shell_window(session, 4, "pytest", root)
         tmux("select-window", "-t", f"{session}:1")
         configure_lifecycle(session)
     tmux("set-option", "-t", session, "mouse", "on")
@@ -407,7 +426,7 @@ def bridge(args):
     directory = Path(args.directory)
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
 
-    running_result = None
+    running_results = {}
     scrollbar_states = {}
     scrollbar_updated = 0
     while tmux("has-session", "-t", "=" + args.session, check=False).returncode == 0:
@@ -428,10 +447,13 @@ def bridge(args):
                 if action == "select":
                     tmux("select-window", "-t", f"{args.session}:{int(data['window'])}")
                 elif action == "stop":
-                    tmux("send-keys", "-t", f"{args.session}:2", "C-c")
-                elif action == "task":
+                    index = int(data.get("window", 2))
+                    tmux("send-keys", "-t", f"{args.session}:{index}", "C-c")
+                elif action in RUN_WINDOWS:
+                    index, name = RUN_WINDOWS[action]
+                    running_result = running_results.get(action)
                     if running_result is not None and not running_result.exists():
-                        raise ValueError("A task is already running in tmux window 2")
+                        raise ValueError(f"A command is already running in tmux window {index}")
                     if running_result is not None:
                         running_result.unlink(missing_ok=True)
                     script = request.with_suffix(".sh")
@@ -463,7 +485,7 @@ def bridge(args):
                             + shlex.quote(remote_script),
                         ]
                     )
-                    target = f"{args.session}:2"
+                    target = f"{args.session}:{index}"
                     # respawn-window has no detached flag and can select the
                     # target. Recreate it detached, including on later runs.
                     tmux(
@@ -473,16 +495,16 @@ def bridge(args):
                         "-t",
                         target,
                         "-n",
-                        "tasks",
+                        name,
                         "-c",
                         args.workspace,
                         run,
                     )
-                    tmux("rename-window", "-t", target, "tasks")
+                    tmux("rename-window", "-t", target, name)
                     tmux("set-window-option", "-t", target, "automatic-rename", "off")
                     tmux("set-window-option", "-t", target, "allow-rename", "off")
                     configure_window(target)
-                    running_result = result
+                    running_results[action] = result
                 else:
                     raise ValueError(f"Unknown action: {action}")
                 response.write_text("ok")
