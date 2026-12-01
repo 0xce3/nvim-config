@@ -4,7 +4,60 @@ return {
     dependencies = { "nvim-lua/plenary.nvim" },
     cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewToggleFiles", "DiffviewFileHistory" },
     keys = {
-      { "<leader>gd", "<cmd>DiffviewOpen<cr>", desc = "Open Git diff" },
+      {
+        "<leader>gd",
+        function()
+          local path = vim.api.nvim_buf_get_name(0)
+          if path == "" or vim.fn.filereadable(path) ~= 1 then
+            vim.notify("Current buffer is not a file", vim.log.levels.WARN, { title = "diffview" })
+            return
+          end
+          local dir = vim.fn.fnamemodify(path, ":h")
+          local root_result = vim.system({ "git", "-C", dir, "rev-parse", "--show-toplevel" }, { text = true }):wait()
+          if root_result.code ~= 0 then
+            vim.notify("Current file is not in a Git repository", vim.log.levels.WARN, { title = "diffview" })
+            return
+          end
+          local root = vim.trim(root_result.stdout)
+          local relative = vim.fs.relpath(root, path)
+          if not relative then
+            vim.notify("Could not resolve file path relative to Git root", vim.log.levels.WARN, { title = "diffview" })
+            return
+          end
+          local status = vim.system({ "git", "-C", root, "status", "--porcelain", "--", relative }, { text = true }):wait()
+          if status.code ~= 0 or vim.trim(status.stdout) == "" then
+            vim.notify("No diffs", vim.log.levels.INFO, { title = "diffview" })
+            return
+          end
+          local origin_win = vim.api.nvim_get_current_win()
+          vim.api.nvim_create_autocmd("User", {
+            pattern = "DiffviewViewOpened",
+            once = true,
+            callback = function()
+              -- Only the current file is shown, so the file panel is not needed.
+              vim.schedule(function() pcall(vim.cmd, "DiffviewToggleFiles") end)
+              for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+                vim.keymap.set("n", "q", "<cmd>DiffviewClose<cr>", {
+                  buffer = vim.api.nvim_win_get_buf(win),
+                  silent = true,
+                  desc = "Close Diffview",
+                })
+              end
+            end,
+          })
+          vim.api.nvim_create_autocmd("User", {
+            pattern = "DiffviewViewClosed",
+            once = true,
+            callback = function()
+              vim.schedule(function()
+                if vim.api.nvim_win_is_valid(origin_win) then vim.api.nvim_set_current_win(origin_win) end
+              end)
+            end,
+          })
+          vim.cmd("DiffviewOpen -- " .. vim.fn.fnameescape(relative))
+        end,
+        desc = "Git diff of current file",
+      },
       {
         "<leader>dm",
         function()
