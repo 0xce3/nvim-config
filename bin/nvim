@@ -8,6 +8,14 @@ if [[ "${NVIM_LAUNCHER_SNAPSHOT:-}" != "$0" ]]; then
 fi
 unset NVIM_LAUNCHER_SNAPSHOT
 
+# Run from the project directory, outside Neovim: `nvim --restart [dir]`
+# stops and starts the devcontainer (no rebuild) and attaches to it; `nvim --shutdown [dir]` stops it.
+dev_command=""
+if [[ "$#" -ge 1 && ( "$1" == --restart || "$1" == --shutdown ) ]]; then
+  dev_command="${1#--}"
+  shift
+fi
+
 if [[ "$#" -eq 0 ]]; then
   target="."
 else
@@ -142,6 +150,18 @@ if [[ -t 0 && -t 1 && -z "${NVIM_TMUX_LAUNCHED:-}" && -z "${NVIM:-}" && "${NVIM_
 fi
 update_config
 root="$(project_root || true)"
+
+if [[ -n "$dev_command" ]]; then
+  if [[ -n "${NVIM:-}" ]]; then
+    log "nvim --$dev_command: run it outside Neovim, in the project directory"
+    exit 1
+  fi
+  if [[ -z "$root" ]] || ! has_devcontainer "$root"; then
+    log "nvim --$dev_command: no devcontainer found for $target"
+    exit 1
+  fi
+  NVIM_DEV_ACTION="$dev_command" exec "$HOME/.config/nvim/bin/nvim-dev" "$target"
+fi
 
 if [[ ( "$#" -gt 0 || "$start_tmux" == true ) && -n "$root" && -z "${NVIM_WRAPPER_BYPASS:-}" ]] && has_devcontainer "$root"; then
   mode="$(choose_mode)" || exit "$?"

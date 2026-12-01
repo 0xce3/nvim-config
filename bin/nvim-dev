@@ -764,6 +764,19 @@ case "$action" in
     container="${container:-$(find_devcontainer_container)}"
     [[ -n "$container" ]] || container="$(choose_container)"
     ;;
+  shutdown|restart)
+    container="${container:-$(find_devcontainer_container)}"
+    if [[ -n "$container" ]]; then
+      step "stop devcontainer" "$container"
+      docker stop "$container" >/dev/null
+      ok "devcontainer stopped" "$container"
+    elif [[ "$action" == shutdown ]]; then
+      info "no devcontainer" "nothing to stop"
+    fi
+    [[ "$action" == restart ]] || exit 0
+    # Start the existing container again (or create it if none exists).
+    container="$(ensure_devcontainer_running)"
+    ;;
   *)
     die "unknown NVIM_DEV_ACTION: $action"
     ;;
@@ -848,6 +861,9 @@ if [[ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$container")" == host 
   fi
 fi
 if [[ "$direct_container_editor" == true ]]; then
+  # A recreated container starts without the editor tools; install them
+  # (cached per config hash) before checking for nvim and tmux.
+  ensure_container_tools "$container"
   check_container_editor_tools "$container"
   # Direct mode skips bootstrap_and_start_server(), which normally syncs lazy.nvim.
   # The lockfile can be updated while the container still has the V1 plugin.

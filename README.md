@@ -194,6 +194,10 @@ terminal disconnect uses Neovim's signal-preservation path for modified buffers.
 This config supports a devcontainer workflow through the shell launcher. Run
 `nvim .` in a project with `.devcontainer/devcontainer.json`; the wrapper asks
 whether to open local host nvim or attach to a containerized nvim server.
+`nvim .` attaches to the running devcontainer or starts it. Run from the same
+project directory in a host shell (not inside Neovim), `nvim --restart`
+stops and starts the existing devcontainer (no rebuild), then attaches to it; `nvim --shutdown`
+stops it. Both accept an optional project directory (default: `.`).
 
 The legacy in-editor `:Devcontainer*` commands are intentionally not included.
 Container lifecycle and attach logic lives in `bin/nvim` and `bin/nvim-dev`.
