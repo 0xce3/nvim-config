@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Host and containers run the same stable Neovim release. Nightly builds break
+# the pinned AstroNvim release without notice. Keep the release and digests pinned.
+version=0.12.7
+prefix=/opt/nvim-v$version
+link=/usr/local/bin/nvim
+
+case "$(uname -m)" in
+  x86_64 | amd64)
+    asset=nvim-linux-x86_64.tar.gz
+    sha256=bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
+    ;;
+  aarch64 | arm64)
+    asset=nvim-linux-arm64.tar.gz
+    sha256=30a7b798b35426f6d3197c6b780f6f3860125c14f8cc12d10df1d43e60aee4eb
+    ;;
+  *)
+    printf 'install-neovim: unsupported architecture %s\n' "$(uname -m)" >&2
+    exit 1
+    ;;
+esac
+
+version_is_installed() {
+  [[ -x "$link" ]] && [[ "$("$link" --version 2>/dev/null | head -n 1)" == "NVIM v$version" ]]
+}
+
+if [[ "${1:-}" == --check ]]; then
+  version_is_installed
+  exit $?
+fi
+version_is_installed && exit 0
+
+if [[ "$EUID" -ne 0 ]]; then
+  exec sudo bash "$0" "$@"
+fi
+
+temporary="$(mktemp -d)"
+trap 'rm -rf "$temporary"' EXIT
+archive="$temporary/$asset"
+curl -fL --retry 3 -o "$archive" "https://github.com/neovim/neovim/releases/download/v$version/$asset"
+printf '%s  %s\n' "$sha256" "$archive" | sha256sum --check -
+mkdir -p "$temporary/extract"
+tar -xzf "$archive" -C "$temporary/extract" --strip-components=1
+rm -rf "$prefix"
+mkdir -p "$(dirname "$prefix")" "$(dirname "$link")"
+mv "$temporary/extract" "$prefix"
+ln -sfn "$prefix/bin/nvim" "$link"
+hash -r
+version_is_installed

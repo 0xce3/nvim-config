@@ -52,7 +52,7 @@ summary of everything that stayed unmet instead of reporting success.
 
 | Area | Contents |
 |------|----------|
-| Editor | Neovim 0.12+, this configuration, Lazy plugin sync, Mason language servers and formatters, locally built Treesitter parsers |
+| Editor | Neovim 0.12.7 (pinned stable release, `bin/install-neovim`), this configuration, Lazy plugin sync, Mason language servers and formatters, locally built Treesitter parsers |
 | OpenCode | `opencode` binary, [agent crew configuration](https://github.com/0xce3/opencode-agent-crew) in `~/.config/opencode`, plugin runtime, gitleaks pre-commit hook |
 | Terminal | tmux 3.6 (built from source for native pane scrollbars), fzf, ripgrep, fd, bat, chafa |
 | Containers | Docker, `docker` group membership, devcontainer CLI, rootless Podman for agent container profiles |
@@ -77,7 +77,8 @@ git clone https://github.com/0xce3/nvim-config.git ~/.config/nvim
 
 ## Requirements
 
-**Host (WSL / Linux / macOS):** Neovim 0.11+, tmux 3.6+, `git`, `curl`, `ripgrep`, `fd`,
+**Host (WSL / Linux / macOS):** Neovim 0.12 stable (Linux: pinned 0.12.7 from
+  `bin/install-neovim`, also used in devcontainers), tmux 3.6+, `git`, `curl`, `ripgrep`, `fd`,
   `python3`, `node`/`npm`, a C compiler, `make`, Docker, and a Nerd Font for
   icons. Treesitter parsers are compiled locally for the host system.
 

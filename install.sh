@@ -119,9 +119,6 @@ install_system_packages() {
   case "$manager" in
     apt)
       as_root apt-get update || true
-      as_root apt-get install -y software-properties-common || true
-      as_root add-apt-repository -y ppa:neovim-ppa/unstable 2>/dev/null || true
-      as_root apt-get update || true
       as_root apt-get install -y "${packages[@]}"
       ;;
     dnf) as_root dnf install -y "${packages[@]}" ;;
@@ -687,6 +684,10 @@ main() {
   ensure_command "$manager" curl "" "download installers and releases"
   ensure_command "$manager" tar "" "extract release archives"
   ensure_command "$manager" unzip "" "extract Mason packages"
+  if [[ "$skip_packages" -eq 0 && "$(uname -s)" == Linux && "$manager" != apk ]]; then
+    # Pinned stable release, identical to the one nvim-dev installs in containers.
+    run bash "$config_dir/bin/install-neovim"
+  fi
   ensure_command "$manager" nvim "0.12.0" "editor runtime"
   ensure_command "$manager" tmux "" "editor, shell, and task windows"
   if [[ "$skip_packages" -eq 0 ]]; then
