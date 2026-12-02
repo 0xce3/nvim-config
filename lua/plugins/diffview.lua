@@ -24,9 +24,15 @@ return {
             vim.notify("Could not resolve file path relative to Git root", vim.log.levels.WARN, { title = "diffview" })
             return
           end
+          -- Compare working tree (committed and uncommitted changes) against main.
+          local diff = vim.system({ "git", "-C", root, "diff", "--quiet", "main", "--", relative }, { text = true }):wait()
+          if diff.code > 1 then
+            vim.notify("git diff against main failed: " .. vim.trim(diff.stderr or ""), vim.log.levels.WARN, { title = "diffview" })
+            return
+          end
           local status = vim.system({ "git", "-C", root, "status", "--porcelain", "--", relative }, { text = true }):wait()
-          if status.code ~= 0 or vim.trim(status.stdout) == "" then
-            vim.notify("No diffs", vim.log.levels.INFO, { title = "diffview" })
+          if diff.code == 0 and vim.trim(status.stdout or "") == "" then
+            vim.notify("No diffs against main", vim.log.levels.INFO, { title = "diffview" })
             return
           end
           local origin_win = vim.api.nvim_get_current_win()
@@ -54,9 +60,9 @@ return {
               end)
             end,
           })
-          vim.cmd("DiffviewOpen -- " .. vim.fn.fnameescape(relative))
+          vim.cmd("DiffviewOpen main -- " .. vim.fn.fnameescape(relative))
         end,
-        desc = "Git diff of current file",
+        desc = "Git diff of current file against main",
       },
       {
         "<leader>dm",
