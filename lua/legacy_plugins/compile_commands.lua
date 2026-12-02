@@ -13,10 +13,9 @@ local store = require("config.clangd_build")
 -- Substrings; any compile_commands.json whose path contains one is hidden.
 local EXCLUDE = vim.g.compile_commands_exclude or {}
 
-local function filter_ccjson(root, raw, source)
+local function filter_ccjson(root, raw)
   local root_file = root .. "/compile_commands.json"
   local results = {}
-  local matching_source = {}
   for _, f in ipairs(raw) do
     -- Keep only real compile_commands.json paths (guards against any stray
     -- non-path lines), drop any stray root file and excluded builds.
@@ -30,42 +29,53 @@ local function filter_ccjson(root, raw, source)
       end
       if not skip then
         table.insert(results, f)
-        local ok, lines = pcall(vim.fn.readfile, f)
-        if ok and source ~= "" and table.concat(lines, "\n"):find(source, 1, true) then
-          table.insert(matching_source, f)
-        end
       end
     end
-  end
-  if not vim.tbl_isempty(matching_source) then
-    results = matching_source
   end
   table.sort(results)
   return results
 end
 
+-- Prefer databases that compile the current buffer. The databases can total
+-- hundreds of MB (Twister builds), so the content search runs in a grep
+-- process instead of blocking the UI with readfile().
+local function prefer_source(results, source, callback)
+  if source == "" or vim.tbl_isempty(results) or vim.fn.executable("grep") ~= 1 then
+    callback(results)
+    return
+  end
+  local cmd = { "grep", "-lF", "--", source }
+  vim.list_extend(cmd, results)
+  vim.system(cmd, { text = true }, function(res)
+    local matching = vim.split(res.stdout or "", "\n", { trimempty = true })
+    vim.schedule(function()
+      if vim.tbl_isempty(matching) then
+        callback(results)
+      else
+        table.sort(matching)
+        callback(matching)
+      end
+    end)
+  end)
+end
+
 local function find_ccjson(root, callback)
-  local raw = {}
   local source = vim.api.nvim_buf_get_name(0)
   local search_root = root
   if vim.fn.executable("find") == 1 then
     -- Run find directly (no shell) so the user's login-shell startup noise
     -- ("bash: no job control...") never leaks into the results.
     vim.system({ "find", search_root, "-type", "f", "-name", "compile_commands.json" }, { text = true }, function(res)
-      if res.stdout and res.stdout ~= "" then
-        raw = vim.split(res.stdout, "\n", { trimempty = true })
-      end
+      local raw = vim.split(res.stdout or "", "\n", { trimempty = true })
       vim.schedule(function()
-        callback(filter_ccjson(root, raw, source))
+        prefer_source(filter_ccjson(root, raw), source, callback)
       end)
     end)
     return
   end
 
-  if vim.tbl_isempty(raw) then
-    raw = vim.fs.find("compile_commands.json", { path = search_root, type = "file", limit = 1000 })
-  end
-  callback(filter_ccjson(root, raw, source))
+  local raw = vim.fs.find("compile_commands.json", { path = search_root, type = "file", limit = 1000 })
+  prefer_source(filter_ccjson(root, raw), source, callback)
 end
 
 local function restart_clangd(build_dir)
