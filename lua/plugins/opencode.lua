@@ -99,6 +99,12 @@ return {
           url = vim.env.OPENCODE_SERVER_URL,
           start = false,
         },
+        -- The TUI auto-accepts permission requests (cli.json:
+        -- session.permissions = "autoaccept"), so by the time a Neovim prompt
+        -- is answered the request is already gone (PermissionNotFoundError).
+        events = {
+          permissions = { enabled = false },
+        },
         contexts = {
           ["@this"] = function(context)
             if context.range then
