@@ -1,10 +1,52 @@
+-- The V2 service stores sessions under the host project directory, not the
+-- devcontainer mount path. Returns nil outside the devcontainer workspace.
+local function session_directory()
+  local cwd = vim.fn.getcwd()
+  local container_root = vim.env.NVIM_DEV_CONTAINER_WORKSPACE
+  local host_root = vim.env.NVIM_DEV_HOST_ROOT
+  if not (container_root and host_root) then return cwd end
+  container_root = container_root:gsub("/$", "")
+  if cwd ~= container_root and cwd:sub(1, #container_root + 1) ~= container_root .. "/" then return nil end
+  return host_root:gsub("/$", "") .. cwd:sub(#container_root + 1)
+end
+
+-- Like require("opencode").ask(), but sends the prompt to a new session
+-- instead of the most recently updated one.
+local function ask_in_new_session(default)
+  local Promise = require("opencode.promise")
+  require("opencode.server.discovery")
+    .get()
+    :next(function(server)
+      local context = require("opencode.context").new(server)
+      return require("opencode.ui.ask").ask(default, context):next(function(input)
+        local directory = session_directory()
+        if not directory then
+          context:resume()
+          return Promise.reject("OpenCode: directory is outside the devcontainer workspace")
+        end
+        local text = context:render(input).output:plaintext()
+        return server
+          :request("/api/session", "POST", { location = { directory = directory } })
+          :next(function(response) return server:prompt(response.data.id, text) end)
+          :next(function() context:clear() end)
+          :catch(function(err)
+            context:resume()
+            return Promise.reject(err)
+          end)
+      end)
+    end)
+    :catch(function(err)
+      if err then vim.notify(err, vim.log.levels.ERROR, { title = "opencode" }) end
+    end)
+end
+
 return {
   {
     "nickjvandyke/opencode.nvim",
     dependencies = { "folke/snacks.nvim" },
     keys = {
-      { "<leader>oa", function() require("opencode").ask("@buffer: ") end, mode = "n", desc = "Ask opencode about buffer" },
-      { "<leader>oa", function() require("opencode").ask("@this: ") end, mode = "x", desc = "Ask opencode about selection" },
+      { "<leader>oa", function() ask_in_new_session("@this: ") end, mode = "n", desc = "Ask opencode at cursor (new session)" },
+      { "<leader>oa", function() ask_in_new_session("@this: ") end, mode = "x", desc = "Ask opencode about selection (new session)" },
       { "<leader>oo", function() require("opencode").select() end, mode = { "n", "x" }, desc = "Select opencode action" },
       { "go", function() return require("opencode").operator("@this ") end, mode = { "n", "x" }, expr = true, desc = "Add range to opencode" },
       { "goo", function() return require("opencode").operator("@this ") .. "_" end, mode = { "n", "x" }, expr = true, desc = "Add line to opencode" },
@@ -41,13 +83,10 @@ return {
       if vim.env.NVIM_DEV_CONTAINER_WORKSPACE and vim.env.NVIM_DEV_HOST_ROOT then
         local server = require("opencode.server")
         server.get_sessions = function(self)
-          local cwd = vim.fn.getcwd()
-          local container_root = vim.env.NVIM_DEV_CONTAINER_WORKSPACE:gsub("/$", "")
-          local host_root = vim.env.NVIM_DEV_HOST_ROOT:gsub("/$", "")
-          if cwd ~= container_root and cwd:sub(1, #container_root + 1) ~= container_root .. "/" then
+          local directory = session_directory()
+          if not directory then
             return require("opencode.promise").reject("OpenCode: directory is outside the devcontainer workspace")
           end
-          local directory = host_root .. cwd:sub(#container_root + 1)
           local path = "/api/session?directory=" .. vim.uri_encode(directory) .. "&order=desc&parentID=null"
           return self:request(path, "GET"):next(function(response)
             return require("opencode.promise").resolve(response and response.data or {})
