@@ -227,6 +227,14 @@ function M.run(command, label)
   end
 
   local tmux = require("config.tmux")
+  if vim.env.NVIM_TMUX_SESSION and vim.env.NVIM_TMUX_SESSION ~= "" and not tmux.available() then
+    state.task_running = false
+    state.task_status = "failed"
+    state.task_label = label or "Task"
+    vim.notify("The tmux bridge is not available; task was not started", vim.log.levels.ERROR)
+    vim.cmd("redrawstatus")
+    return
+  end
   if tmux.available() then
     if state.task_running then
       vim.notify("A task is already running in tmux window 2", vim.log.levels.WARN)
@@ -249,6 +257,11 @@ function M.run(command, label)
           state.task_running = false
           state.task_status = code == 0 and "success" or "failed"
           vim.fn.delete(stem .. ".sh")
+          vim.cmd.redrawstatus()
+        elseif state.task_running and not tmux.available() then
+          state.task_running = false
+          state.task_status = "failed"
+          vim.notify("The tmux bridge stopped before the task completed", vim.log.levels.ERROR)
           vim.cmd.redrawstatus()
         elseif state.task_running then
           vim.defer_fn(poll, 250)

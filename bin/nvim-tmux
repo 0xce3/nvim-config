@@ -246,6 +246,7 @@ def launch(target):
         + shell_command(
             [
                 sys.executable,
+                "-E",
                 helper,
                 "bridge",
                 "--session",
@@ -460,10 +461,13 @@ def bridge(args):
                     result = request.with_suffix(".result")
                     remote_script = str(script)
                     remote_result = str(result)
+                    cwd = data.get("cwd", args.workspace)
                     command = (
                         "#!/usr/bin/env bash\n"
                         + "trap ':' INT\n"
-                        + "bash -lc "
+                        + "cd "
+                        + shlex.quote(cwd)
+                        + " && bash -lc "
                         + shlex.quote(data["command"])
                         + "\n"
                         + "task_exit=$?\n"
@@ -474,15 +478,11 @@ def bridge(args):
                         + "exec bash -il\n"
                     )
                     script.write_text(command)
-                    cwd = data.get("cwd", args.workspace)
                     run = shell_command(
                         [
                             "bash",
-                            "-ilc",
-                            "cd "
-                            + shlex.quote(cwd)
-                            + " && exec bash "
-                            + shlex.quote(remote_script),
+                            "-c",
+                            "exec bash " + shlex.quote(remote_script),
                         ]
                     )
                     target = f"{args.session}:{index}"

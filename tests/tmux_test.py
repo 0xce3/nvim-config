@@ -227,6 +227,51 @@ class TmuxTest(unittest.TestCase):
             self.request("select", {"action": "select", "window": 1}), "ok"
         )
 
+    def test_missing_working_directory_reports_failure(self):
+        self.assertEqual(
+            self.request(
+                "missing",
+                {"action": "task", "command": "true", "cwd": str(self.root / "missing")},
+            ),
+            "ok",
+        )
+        self.assertNotEqual(self.wait_for(self.directory / "missing.result").strip(), "0")
+
+    def test_bridge_ignores_python_configuration_without_changing_task_environment(self):
+        project = self.root / "python-env"
+        project.mkdir()
+        module.tmux("set-environment", "-g", "PYTHONHOME", "/incompatible/python")
+        module.tmux("set-environment", "-g", "PYTHONPATH", "/custom/python")
+        with (
+            patch.object(module.os, "execvp", side_effect=Attached),
+            self.assertRaises(Attached),
+        ):
+            module.launch(str(project))
+        session = "nvim-" + hashlib.sha256(str(project).encode()).hexdigest()[:12]
+        directory = self.root / "state/nvim/tmux" / session
+        self.wait_for(directory / "heartbeat")
+        request = directory / "environment.request"
+        output = self.root / "python-environment"
+        request.write_text(json.dumps({
+            "action": "task",
+            "command": f"printf '%s\\n%s\\n' \"$PYTHONHOME\" \"$PYTHONPATH\" > {shlex.quote(str(output))}",
+        }))
+        self.assertEqual(self.wait_for(directory / "environment.response"), "ok")
+        self.assertEqual(self.wait_for(directory / "environment.result").strip(), "0")
+        self.assertEqual(output.read_text().splitlines(), ["/incompatible/python", "/custom/python"])
+
+    def test_task_does_not_run_interactive_startup_before_command(self):
+        marker = self.root / "early-interactive-startup"
+        result = self.directory / "startup.result"
+        (self.root / ".bashrc").write_text(
+            f"test -f {shlex.quote(str(result))} || touch {shlex.quote(str(marker))}\n"
+        )
+        self.assertEqual(
+            self.request("startup", {"action": "task", "command": "true"}), "ok"
+        )
+        self.assertEqual(self.wait_for(result).strip(), "0")
+        self.assertFalse(marker.exists())
+
     def test_neovim_client_uses_external_task_window(self):
         config = HELPER.parents[1]
         lua = (

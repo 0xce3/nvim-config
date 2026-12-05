@@ -380,7 +380,6 @@ function M.run_task(label, supplied_inputs, debug_terminal)
       return
     end
 
-    notify("Task started: " .. expanded_task.label, vim.log.levels.INFO)
     local tmux = require("config.tmux")
     if tmux.available() then
       -- Keep task output out of Neovim's buffer layout, including compound
