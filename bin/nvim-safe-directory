@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+workspace=$(cd "$1" && pwd -P)
+case "$workspace" in
+  /|*'/*')
+    echo "Refusing a broad Git safe.directory entry" >&2
+    exit 1
+    ;;
+esac
+
+if ! git config --global --get-all safe.directory | grep -Fxq -- "$workspace"; then
+  git config --global --add safe.directory "$workspace"
+fi

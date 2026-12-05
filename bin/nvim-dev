@@ -865,6 +865,9 @@ if [[ "$direct_container_editor" == true ]]; then
   remote_user="$(devcontainer_json_value remoteUser || true)"
   [[ -n "$remote_user" ]] || remote_user="$(docker inspect -f '{{.Config.User}}' "$container")"
   [[ -n "$remote_user" ]] || remote_user=root
+  docker exec -u "$remote_user" "$container" sh -c \
+    'exec sh "${XDG_CONFIG_HOME:-$HOME/.config}/nvim/bin/nvim-safe-directory" "$1"' sh "$workspace" \
+    || die "failed to configure the Git workspace as safe"
   opencode_revision="$(python3 - "$HOME/.config/nvim/lazy-lock.json" <<'PY'
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as lockfile:
@@ -886,6 +889,9 @@ PY
   ok "prepare direct container editor"
 else
   ensure_container_tools "$container"
+  docker exec "$container" sh -c \
+    'exec sh "${XDG_CONFIG_HOME:-$HOME/.config}/nvim/bin/nvim-safe-directory" "$1"' sh "$workspace" \
+    || die "failed to configure the Git workspace as safe"
   ensure_container_git_forge "$container"
   copy_startup_log_to_container "$container"
 
