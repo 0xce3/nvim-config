@@ -1,7 +1,7 @@
--- Run firmware system tests (tests/system) in the dedicated tmux window 4.
+-- Run firmware system tests (tests/system) in the dedicated tmux window 5.
 local M = {}
 
-local PYTEST_WINDOW = 4
+local PYTEST_WINDOW = 5
 
 -- Shown in the statusline (plugins/statusline.lua).
 local state = { running = false, status = nil, label = nil }
@@ -76,7 +76,7 @@ local function run(target, label)
   table.insert(cmd, target)
   local command = table.concat(vim.tbl_map(vim.fn.shellescape, cmd), " ")
   if state.running then
-    vim.notify("pytest is already running in tmux window 4", vim.log.levels.WARN, { title = "pytest" })
+    vim.notify("pytest is already running in tmux window 5", vim.log.levels.WARN, { title = "pytest" })
     return
   end
   state.running, state.status, state.label = true, nil, label

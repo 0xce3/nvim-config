@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Interactive serial terminal. Disconnect with Ctrl-X."""
+
+import glob
+import os
+import select
+import signal
+import sys
+import termios
+import tty
+
+
+def choose_port():
+    ports = sorted(set(
+        glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*")
+        + glob.glob("/dev/cu.usbmodem*") + glob.glob("/dev/cu.usbserial*")
+    ))
+    print("Available serial ports:")
+    for index, port in enumerate(ports, 1):
+        print(f"  {index}: {port}")
+    if not ports:
+        print("  (none found)")
+    choice = input("Port number or device path (blank to cancel): ").strip()
+    if not choice:
+        return None
+    if choice.isdecimal():
+        number = int(choice)
+        if not 1 <= number <= len(ports):
+            raise ValueError("Invalid port number")
+        return ports[number - 1]
+    if not choice.startswith("/dev/"):
+        raise ValueError("Device path must start with /dev/")
+    return choice
+
+
+def choose_baud():
+    value = input("Baud rate [115200]: ").strip() or "115200"
+    speed = getattr(termios, "B" + value, None) if value.isdecimal() else None
+    if speed is None:
+        raise ValueError("Unsupported baud rate")
+    return speed
+
+
+def monitor(port, speed):
+    fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    original_device = None
+    original_input = None
+    try:
+        original_device = termios.tcgetattr(fd)
+        settings = termios.tcgetattr(fd)
+        settings[0] = 0
+        settings[1] = 0
+        settings[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
+        settings[3] = 0
+        settings[4] = speed
+        settings[5] = speed
+        settings[6][termios.VMIN] = 1
+        settings[6][termios.VTIME] = 0
+        termios.tcsetattr(fd, termios.TCSANOW, settings)
+        original_input = termios.tcgetattr(sys.stdin.fileno())
+        print(f"Connected to {port}. Disconnect with Ctrl-X (Strg+X).", flush=True)
+        tty.setraw(sys.stdin.fileno())
+        pending = bytearray()
+        while True:
+            readable, writable, _ = select.select(
+                [sys.stdin.fileno(), fd], [fd] if pending else [], []
+            )
+            if sys.stdin.fileno() in readable:
+                data = os.read(sys.stdin.fileno(), 4096)
+                if not data:
+                    break
+                disconnect = min((pos for pos in (data.find(b"\x18"), data.find(b"\x1d")) if pos >= 0), default=-1)
+                pending.extend(data if disconnect < 0 else data[:disconnect])
+                if disconnect >= 0:
+                    break
+            if fd in readable:
+                try:
+                    data = os.read(fd, 4096)
+                except BlockingIOError:
+                    continue
+                if not data:
+                    break
+                os.write(sys.stdout.fileno(), data)
+            if fd in writable:
+                try:
+                    del pending[:os.write(fd, pending)]
+                except BlockingIOError:
+                    pass
+    finally:
+        if original_input is not None:
+            termios.tcsetattr(sys.stdin.fileno(), termios.TCSANOW, original_input)
+        if original_device is not None:
+            try:
+                termios.tcsetattr(fd, termios.TCSANOW, original_device)
+            except termios.error:
+                pass
+        os.close(fd)
+
+
+def main():
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        print("A terminal is required.", file=sys.stderr)
+        return 1
+    try:
+        while True:
+            port = choose_port()
+            if port is None:
+                return 0
+            speed = choose_baud()
+            try:
+                monitor(port, speed)
+            except (OSError, termios.error) as error:
+                print(f"\nSerial monitor: {error}", file=sys.stderr, flush=True)
+                continue
+            print("\nDisconnected.")
+            return 0
+    except (OSError, ValueError, termios.error) as error:
+        print(f"\nSerial monitor: {error}", file=sys.stderr)
+        return 1
+    except (EOFError, KeyboardInterrupt):
+        print("\nCancelled.")
+        return 0
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
+    sys.exit(main())

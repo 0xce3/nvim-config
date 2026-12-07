@@ -96,7 +96,15 @@ def create_shell_window(session, index, name, root):
 
 
 # Bridge actions that run a command in a dedicated window: (index, name).
-RUN_WINDOWS = {"task": (2, "tasks"), "pytest": (4, "pytest")}
+RUN_WINDOWS = {"task": (2, "tasks"), "pytest": (5, "pytest")}
+
+
+def create_serial_window(session, root):
+    monitor = Path(__file__).resolve().with_name("nvim-serial-monitor")
+    command = "while " + shell_command([sys.executable, "-E", monitor]) + "; do :; done; exec bash -il"
+    tmux("new-window", "-d", "-t", f"{session}:4", "-n", "serial", "-c", str(root), command)
+    tmux("set-window-option", "-t", f"{session}:4", "automatic-rename", "off")
+    tmux("set-window-option", "-t", f"{session}:4", "allow-rename", "off")
 
 
 def configure_keys():
@@ -322,7 +330,8 @@ def launch(target):
         )
         tmux("set-window-option", "-t", f"{session}:3", "automatic-rename", "off")
         tmux("set-window-option", "-t", f"{session}:3", "allow-rename", "off")
-        create_shell_window(session, 4, "pytest", root)
+        create_serial_window(session, root)
+        create_shell_window(session, 5, "pytest", root)
         tmux("select-window", "-t", f"{session}:1")
         configure_lifecycle(session)
         tmux("set-option", "-t", session, "@nvim_ready", "1")
@@ -402,8 +411,12 @@ def launch(target):
             )
             tmux("set-window-option", "-t", f"{session}:3", "automatic-rename", "off")
             tmux("set-window-option", "-t", f"{session}:3", "allow-rename", "off")
+        if window_names.get("4") not in (None, "serial") or window_names.get("5") not in (None, "pytest"):
+            raise RuntimeError("tmux windows 4 or 5 use the previous layout or are occupied; close the session before reopening")
         if "4" not in window_names:
-            create_shell_window(session, 4, "pytest", root)
+            create_serial_window(session, root)
+        if "5" not in window_names:
+            create_shell_window(session, 5, "pytest", root)
         tmux("select-window", "-t", f"{session}:1")
         configure_lifecycle(session)
     tmux("set-option", "-t", session, "mouse", "on")

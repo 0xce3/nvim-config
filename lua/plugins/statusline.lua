@@ -3,13 +3,13 @@
 local ports_cache = { updated = 0, values = {} }
 local tmux_windows_cache = { updated = 0, windows = {} }
 
--- Run state of the command windows: tasks (window 2) and pytest (window 4).
+-- Run state of the command windows: tasks (window 2) and pytest (window 5).
 local function window_state(index)
   local state, running
   if index == "2" then
     local terminal = require("config.terminal")
     state, running = terminal.task_status(), terminal.is_task_running()
-  elseif index == "4" then
+  elseif index == "5" then
     local pytest = require("config.pytest")
     state, running = pytest.status(), pytest.is_running()
   else

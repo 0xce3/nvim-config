@@ -1,6 +1,6 @@
 local legacy = dofile(vim.fn.stdpath("config") .. "/lua/legacy_plugins/neotest.lua")
 
--- System tests run in tmux window 4 (config.pytest) instead of neotest.
+-- System tests run in tmux window 5 (config.pytest) instead of neotest.
 local pytest_keys = {
   -- <leader>tn is "tmux next window" (config/keymaps.lua); drop neotest's
   -- shadowed mapping and run the test at the cursor via <leader>tc.
