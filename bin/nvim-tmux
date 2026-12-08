@@ -217,7 +217,7 @@ def configure_status(session):
         ("window-status-separator", " "),
         ("status-style", "bg=#32302f,fg=#a89984"),
         ("status-left", ""),
-        ("status-right", "#[fg=#83a598,bold] %H:%M "),
+        ("status-right", ""),
     )
     for option, value in settings:
         tmux("set-option", "-t", session, option, value)
