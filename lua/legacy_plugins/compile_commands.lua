@@ -137,14 +137,16 @@ local function switch_compile_commands()
             local build_dir = vim.fn.fnamemodify(target, ":h")
 
             -- Remember the choice in Neovim's state dir (not in the repo).
-            store.set(root, build_dir)
+            store.select(root, build_dir)
 
-            restart_clangd(build_dir)
+            local active = store.active(root)
+            restart_clangd(active)
+            require("config.devicetree_context").refresh(root)
             pcall(function()
               require("lualine").refresh({ place = { "statusline" } })
             end)
             vim.notify(
-              "clangd build -> " .. vim.fn.fnamemodify(build_dir, ":."),
+              "clangd build -> " .. vim.fn.fnamemodify(active, ":."),
               vim.log.levels.INFO,
               { title = "clangd" }
             )

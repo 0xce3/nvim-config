@@ -78,6 +78,9 @@ class TmuxTest(unittest.TestCase):
 
     def test_layout_and_reattach(self):
         self.assertEqual(
+            module.tmux("show-option", "-sv", "focus-events").stdout.strip(), "on"
+        )
+        self.assertEqual(
             module.tmux(
                 "list-windows",
                 "-t",

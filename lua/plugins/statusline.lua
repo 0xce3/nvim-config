@@ -97,6 +97,15 @@ return {
       })
       vim.keymap.set("n", "<leader>tp", show_forwarded_ports, { desc = "Show forwarded ports" })
 
+      if vim.env.NVIM_TMUX_SESSION and vim.env.NVIM_TMUX_SESSION ~= "" then
+        vim.api.nvim_create_autocmd("FocusGained", {
+          callback = function()
+            tmux_windows_cache.updated = 0
+            vim.cmd.redrawstatus()
+          end,
+        })
+      end
+
       if vim.env.NVIM_DEV_REMOTE == "1" then
         local timer = vim.uv.new_timer()
         timer:start(2000, 2000, vim.schedule_wrap(function()

@@ -42,6 +42,13 @@ function M.set(project, dir)
   end
 end
 
+function M.select(project, dir)
+  M.set(project, dir)
+  if vim.env.NVIM_CLANGD_COMPILE_COMMANDS_DIR and vim.env.NVIM_CLANGD_COMPILE_COMMANDS_DIR ~= "" then
+    vim.env.NVIM_CLANGD_COMPILE_COMMANDS_DIR = dir
+  end
+end
+
 function M.name(project)
   local dir = M.get(project)
   if not dir then

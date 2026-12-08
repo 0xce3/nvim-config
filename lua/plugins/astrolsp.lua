@@ -46,6 +46,9 @@ return {
         cmd = { "devicetree-language-server", "--stdio" },
         filetypes = { "dts" },
         root_markers = { ".git" },
+        on_init = function(client)
+          vim.schedule(function() require("config.devicetree_context").refresh(client.config.root_dir) end)
+        end,
         capabilities = {
           textDocument = {
             formatting = { dynamicRegistration = false },

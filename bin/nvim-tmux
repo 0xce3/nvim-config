@@ -101,7 +101,8 @@ RUN_WINDOWS = {"task": (2, "tasks"), "pytest": (5, "pytest")}
 
 def create_serial_window(session, root):
     monitor = Path(__file__).resolve().with_name("nvim-serial-monitor")
-    command = "while " + shell_command([sys.executable, "-E", monitor]) + "; do :; done; exec bash -il"
+    python = (["env", "-u", "LD_LIBRARY_PATH"] if sys.executable == "/usr/bin/python3" else []) + [sys.executable]
+    command = "while " + shell_command(python + ["-E", monitor]) + "; do :; done; exec bash -il"
     tmux("new-window", "-d", "-t", f"{session}:4", "-n", "serial", "-c", str(root), command)
     tmux("set-window-option", "-t", f"{session}:4", "automatic-rename", "off")
     tmux("set-window-option", "-t", f"{session}:4", "allow-rename", "off")
@@ -200,6 +201,7 @@ def configure_lifecycle(session):
 
 def configure_status(session):
     """Render a Gruvbox/AstroNvim-inspired statusline at tmux's bottom edge."""
+    tmux("set-option", "-s", "focus-events", "on")
     settings = (
         ("status", "on"),
         ("status-position", "bottom"),
@@ -252,7 +254,7 @@ def launch(target):
         + shlex.quote(session)
         + ' @nvim_ready)" != 1 ]; do sleep 0.1; done; '
         + shell_command(
-            [
+            (["env", "-u", "LD_LIBRARY_PATH"] if sys.executable == "/usr/bin/python3" else []) + [
                 sys.executable,
                 "-E",
                 helper,

@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Convert one Zephyr build's metadata to devicetree-language-server settings."""
+import json
+import os
+import sys
+
+try:
+    import yaml
+
+    with open(sys.argv[1], encoding="utf-8") as stream:
+        tree = yaml.safe_load(stream)["cmake"]["devicetree"]
+    files = tree["files"]
+    includes = tree["include-dirs"]
+    bindings = tree["bindings-dirs"]
+    if not all(isinstance(value, list) for value in (files, includes, bindings)):
+        raise ValueError("invalid devicetree lists")
+    if not files or not all(isinstance(path, str) and os.path.isabs(path) for path in files + includes + bindings):
+        raise ValueError("missing or non-absolute devicetree paths")
+    if not files[0].endswith(".dts") or not all(os.path.isfile(path) for path in files):
+        raise ValueError("missing devicetree source")
+    print(json.dumps({
+        "dtsFile": files[0],
+        "overlays": files[1:],
+        "includePaths": includes,
+        "zephyrBindings": bindings,
+        "bindingType": "Zephyr",
+    }))
+except (ImportError, OSError, KeyError, TypeError, ValueError, yaml.YAMLError if "yaml" in globals() else ValueError) as error:
+    print(str(error), file=sys.stderr)
+    sys.exit(1)
