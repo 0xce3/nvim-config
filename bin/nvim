@@ -29,6 +29,7 @@ fi
 
 # Run from the project directory, outside Neovim: `nvim --restart [dir]`
 # stops and starts the devcontainer (no rebuild) and attaches to it; `nvim --shutdown [dir]` stops it.
+launcher_args=("$@")
 dev_command=""
 if [[ "$#" -ge 1 && ( "$1" == --restart || "$1" == --shutdown ) ]]; then
   dev_command="${1#--}"
@@ -56,10 +57,32 @@ fi
 log() { printf '%b\n' "$*" >&2; }
 
 update_config() {
-  local config_dir="$HOME/.config/nvim" status stashed=false
+  local config_dir="$HOME/.config/nvim" status upstream answer stashed=false
+  [[ -t 0 && -t 2 && -z "${NVIM_WRAPPER_BYPASS:-}" ]] || return 0
   [[ -d "$config_dir/.git" ]] || return 0
 
-  status="$(git -C "$config_dir" status --porcelain 2>/dev/null)"
+  if ! git -C "$config_dir" fetch --quiet; then
+    log "${c_yellow}⚠${c_reset} could not check for nvim config updates"
+    return 0
+  fi
+  upstream="$(git -C "$config_dir" rev-parse --verify '@{upstream}' 2>/dev/null)" || return 0
+  if git -C "$config_dir" merge-base --is-ancestor "$upstream" HEAD; then return 0; fi
+  if ! git -C "$config_dir" merge-base --is-ancestor HEAD "$upstream"; then
+    log "${c_yellow}⚠${c_reset} nvim config has diverged from its upstream; update manually"
+    return 0
+  fi
+
+  status="$(git -C "$config_dir" status --porcelain 2>/dev/null)" || return 0
+  if [[ -n "$status" && "$status" != " M lazy-lock.json" ]]; then
+    log "${c_yellow}⚠${c_reset} nvim config has local changes; skipping update"
+    return 0
+  fi
+  printf 'Neovim config updates available:\n' >&2
+  git --no-pager -C "$config_dir" log --oneline "HEAD..$upstream" >&2
+  printf 'Apply updates? [y/N] ' >&2
+  read -r answer || return 0
+  case "$answer" in y|Y|j|J|yes|ja) ;; *) return 0 ;; esac
+
   if [[ "$status" == " M lazy-lock.json" ]]; then
     if git -C "$config_dir" stash push --quiet --message "nvim auto-pull lazy-lock" -- lazy-lock.json; then
       stashed=true
@@ -67,18 +90,17 @@ update_config() {
       log "${c_yellow}⚠${c_reset} could not stash lazy-lock.json; skipping git pull"
       return 0
     fi
-  elif [[ -n "$status" ]]; then
-    log "${c_yellow}⚠${c_reset} nvim config has local changes; skipping git pull"
-    return 0
   fi
 
-  if ! git -C "$config_dir" pull --ff-only --quiet 2>/dev/null; then
+  if ! git -C "$config_dir" merge --ff-only --quiet "$upstream"; then
     if [[ "$stashed" == true ]]; then git -C "$config_dir" stash pop --quiet >/dev/null 2>&1 || true; fi
     log "${c_yellow}⚠${c_reset} could not update nvim config from origin"
     return 0
   fi
 
   if [[ "$stashed" == true ]]; then git -C "$config_dir" stash pop --quiet >/dev/null 2>&1 || log "${c_yellow}⚠${c_reset} could not restore local lazy-lock.json"; fi
+  # The current Bash snapshot predates the update; start the new launcher now.
+  exec "$0" "${launcher_args[@]}"
 }
 
 real_nvim() {
