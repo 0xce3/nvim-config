@@ -20,7 +20,7 @@ return {
       format_on_save = {
         enabled = true, -- enable or disable format on save globally
         allow_filetypes = { -- enable format on save for specified filetypes only
-          "c", "cpp", "h", "hpp", "python", "yaml", "lua",
+          "c", "cpp", "h", "hpp", "python", "yaml", "lua", "dts",
         },
         ignore_filetypes = { -- disable format on save for specified filetypes
           -- "python",
@@ -37,11 +37,27 @@ return {
     },
     -- enable servers that you already have installed without mason
     servers = {
-        "pyright", "ruff",
+        "pyright", "ruff", "devicetree_ls",
     },
     -- customize language server configuration passed to `vim.lsp.config`
     -- client specific configuration can also go in `lsp/` in your configuration root (see `:h lsp-config`)
     config = {
+      devicetree_ls = {
+        cmd = { "devicetree-language-server", "--stdio" },
+        filetypes = { "dts" },
+        root_markers = { ".git" },
+        capabilities = {
+          textDocument = {
+            formatting = { dynamicRegistration = false },
+          },
+        },
+        settings = {
+          devicetree = {
+            defaultBindingType = "Zephyr",
+            allowAdhocContexts = true,
+          },
+        },
+      },
       pyright = {
         root_dir = function(bufnr, on_dir)
           local python_env = require("config.python_env")

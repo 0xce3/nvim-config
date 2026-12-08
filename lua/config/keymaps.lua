@@ -248,6 +248,9 @@ vim.api.nvim_create_autocmd("BufWritePre", {
     if vim.env.DEVCONTAINER == "true" then
       return
     end
+    if vim.bo[event.buf].filetype == "dts" then
+      return
+    end
     format_buffer(event.buf)
   end,
   desc = "Format buffer before saving",
