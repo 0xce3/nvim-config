@@ -11,8 +11,10 @@ import sys
 import time
 from pathlib import Path
 
-WINDOW_STATUS_FORMAT = "#[fg=#928374,bg=#282828] ○ #I:#W "
-WINDOW_STATUS_CURRENT_FORMAT = "#[fg=#83a598,bg=#282828,bold] ● #I:#W "
+WINDOW_SPINNER_FORMAT = "#{?@nvim_task_spinner, #[fg=#fabd2f]#{@nvim_task_spinner},} "
+WINDOW_STATUS_FORMAT = "#[fg=#928374,bg=#282828] ○ #I:#W" + WINDOW_SPINNER_FORMAT
+WINDOW_STATUS_CURRENT_FORMAT = "#[fg=#83a598,bg=#282828,bold] ● #I:#W" + WINDOW_SPINNER_FORMAT
+SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
 
 def tmux(*args, check=True):
@@ -200,11 +202,11 @@ def configure_lifecycle(session):
 
 
 def configure_status(session):
-    """Render a Gruvbox/AstroNvim-inspired statusline at tmux's bottom edge."""
+    """Render the tmux statusline above the editor and terminal windows."""
     tmux("set-option", "-s", "focus-events", "on")
     settings = (
         ("status", "on"),
-        ("status-position", "bottom"),
+        ("status-position", "top"),
         ("status-justify", "centre"),
         ("status-style", "bg=#282828,fg=#a89984"),
         ("status-left-length", "80"),
@@ -221,18 +223,8 @@ def configure_status(session):
     )
     for option, value in settings:
         tmux("set-option", "-t", session, option, value)
-    tmux(
-        "set-hook",
-        "-t",
-        session,
-        "after-select-window",
-        "if-shell -F '#{==:#{window_name},nvim}' "
-        + shlex.quote("set-option -t " + session + " status off")
-        + " "
-        + shlex.quote("set-option -t " + session + " status on"),
-    )
-    # The launcher always selects the editor window before attaching.
-    tmux("set-option", "-t", session, "status", "off")
+    # Remove the status toggle left by an older launcher in an existing session.
+    tmux("set-hook", "-u", "-t", session, "after-select-window")
 
 
 def launch(target):
@@ -443,6 +435,8 @@ def bridge(args):
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     running_results = {}
+    spinning = set()
+    frame = 0
     scrollbar_states = {}
     scrollbar_updated = 0
     while tmux("has-session", "-t", "=" + args.session, check=False).returncode == 0:
@@ -532,6 +526,16 @@ def bridge(args):
                 response.write_text(str(error))
             finally:
                 request.unlink(missing_ok=True)
+        for action, result in running_results.items():
+            index, _ = RUN_WINDOWS[action]
+            target = f"{args.session}:{index}"
+            if not result.exists():
+                tmux("set-window-option", "-t", target, "@nvim_task_spinner", SPINNER_FRAMES[frame], check=False)
+                spinning.add(action)
+            elif action in spinning:
+                tmux("set-window-option", "-u", "-t", target, "@nvim_task_spinner", check=False)
+                spinning.remove(action)
+        frame = (frame + 1) % len(SPINNER_FRAMES)
         time.sleep(0.1)
 
 

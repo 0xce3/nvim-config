@@ -1,54 +1,6 @@
 -- Customize only the statusline tree. Do not modify AstroUI's shared status
 -- component defaults because the buffer tabline derives icons from them.
 local ports_cache = { updated = 0, values = {} }
-local tmux_windows_cache = { updated = 0, windows = {} }
-
--- Run state of the command windows: tasks (window 2) and pytest (window 5).
-local function window_state(index)
-  local state, running
-  if index == "2" then
-    local terminal = require("config.terminal")
-    state, running = terminal.task_status(), terminal.is_task_running()
-  elseif index == "5" then
-    local pytest = require("config.pytest")
-    state, running = pytest.status(), pytest.is_running()
-  else
-    return ""
-  end
-  if running then return " %#TmuxWindowRunning#" .. require("config.terminal").task_spinner() .. "%*" end
-  if state == "success" then return " %#TmuxWindowPassed#✓%*" end
-  if state == "failed" then return " %#TmuxWindowFailed#✗%*" end
-  return ""
-end
-
-local function tmux_windows()
-  local session = vim.env.NVIM_TMUX_SESSION
-  if not session or session == "" then return "" end
-
-  -- Cache the tmux query; the run state is rendered on every redraw.
-  local now = vim.uv.now()
-  if now - tmux_windows_cache.updated >= 1000 then
-    tmux_windows_cache.updated = now
-    tmux_windows_cache.windows = {}
-    local lines = vim.fn.systemlist({ "tmux", "list-windows", "-t", session, "-F", "#{window_index}\t#{window_name}\t#{window_active}" })
-    if vim.v.shell_error == 0 then
-      for _, line in ipairs(lines) do
-        local index, name, active = line:match("^(%d+)\t([^\t]+)\t([01])$")
-        if index and name and active then
-          table.insert(tmux_windows_cache.windows, { index = index, name = name, active = active == "1" })
-        end
-      end
-    end
-  end
-
-  local windows = {}
-  for _, window in ipairs(tmux_windows_cache.windows) do
-    local group = window.active and "TmuxWindowActive" or "TmuxWindowInactive"
-    local marker = window.active and "●" or "○"
-    table.insert(windows, "%#" .. group .. "#" .. marker .. " " .. window.index .. ":" .. window.name .. "%*" .. window_state(window.index))
-  end
-  return table.concat(windows, "  ")
-end
 
 local function forwarded_ports()
   local now = vim.uv.now()
@@ -84,27 +36,11 @@ return {
   {
     "rebelot/heirline.nvim",
     opts = function(_, opts)
-      local status = require("astroui.status")
-      vim.api.nvim_set_hl(0, "TmuxWindowActive", { fg = "#83a598", bold = true })
-      vim.api.nvim_set_hl(0, "TmuxWindowInactive", { fg = "#928374" })
-      vim.api.nvim_set_hl(0, "TmuxWindowRunning", { fg = "#fabd2f", bold = true })
-      vim.api.nvim_set_hl(0, "TmuxWindowPassed", { fg = "#b8bb26", bold = true })
-      vim.api.nvim_set_hl(0, "TmuxWindowFailed", { fg = "#fb4934", bold = true })
-
       vim.api.nvim_create_user_command("ForwardedPorts", show_forwarded_ports, {
         desc = "Show forwarded devcontainer ports",
         force = true,
       })
       vim.keymap.set("n", "<leader>tp", show_forwarded_ports, { desc = "Show forwarded ports" })
-
-      if vim.env.NVIM_TMUX_SESSION and vim.env.NVIM_TMUX_SESSION ~= "" then
-        vim.api.nvim_create_autocmd("FocusGained", {
-          callback = function()
-            tmux_windows_cache.updated = 0
-            vim.cmd.redrawstatus()
-          end,
-        })
-      end
 
       if vim.env.NVIM_DEV_REMOTE == "1" then
         local timer = vim.uv.new_timer()
@@ -119,12 +55,12 @@ return {
         })
       end
 
+      local status = require("astroui.status")
       opts.statusline[3] = status.component.file_info {
         file_icon = false,
         filetype = false,
       }
-      -- Long branch and LSP names collapse first when space is short so the
-      -- centred tmux window list stays visible (heirline flexible components).
+      -- Long branch and LSP names collapse first when space is short.
       opts.statusline[2] = { flexible = 2, opts.statusline[2], {} }
       opts.statusline[9] = { flexible = 1, status.component.lsp {
         lsp_client_names = {
@@ -140,17 +76,10 @@ return {
           },
         },
       }, {} }
-      opts.statusline[7] = status.component.builder {
-        condition = function() return tmux_windows() ~= "" end,
-        { provider = function() return " " .. tmux_windows() .. " " end },
-        surround = { separator = "both", color = "bg" },
-      }
       table.insert(opts.statusline, 9, status.component.builder {
         condition = function()
           local terminal = require("config.terminal")
-          if terminal.is_debug_waiting() then return true end
-          -- With tmux the task state is shown next to window 2 instead.
-          return tmux_windows() == "" and (terminal.task_status() ~= nil or terminal.is_task_running())
+          return terminal.is_debug_waiting() or terminal.task_status() ~= nil or terminal.is_task_running()
         end,
         {
           provider = function()

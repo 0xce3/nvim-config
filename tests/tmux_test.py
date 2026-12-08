@@ -94,7 +94,7 @@ class TmuxTest(unittest.TestCase):
             module.tmux(
                 "show-option", "-v", "-t", self.session, "status-position"
             ).stdout.strip(),
-            "bottom",
+            "top",
         )
         self.assertIn(
             "window_name",
@@ -132,7 +132,7 @@ class TmuxTest(unittest.TestCase):
             module.tmux(
                 "show-option", "-v", "-t", self.session, "status"
             ).stdout.strip(),
-            "off",
+            "on",
         )
         module.tmux("select-window", "-t", f"{self.session}:2")
         self.assertEqual(
@@ -146,7 +146,7 @@ class TmuxTest(unittest.TestCase):
             module.tmux(
                 "show-option", "-v", "-t", self.session, "status"
             ).stdout.strip(),
-            "off",
+            "on",
         )
         with (
             patch.object(module.os, "execvp", side_effect=Attached),
@@ -245,12 +245,23 @@ class TmuxTest(unittest.TestCase):
             "already running",
             self.request("busy", {"action": "task", "command": "true"}),
         )
+
+        def task_spinner():
+            return module.tmux(
+                "display-message", "-p", "-t", f"{self.session}:2", "#{@nvim_task_spinner}"
+            ).stdout.strip()
+
+        self.assertIn(task_spinner(), list(module.SPINNER_FRAMES))
         time.sleep(0.5)
         self.assertEqual(self.request("stop", {"action": "stop"}), "ok")
         self.assertNotEqual(self.wait_for(self.directory / "slow.result").strip(), "0")
         self.assertEqual(
             self.request("select", {"action": "select", "window": 1}), "ok"
         )
+        deadline = time.monotonic() + 5
+        while task_spinner() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(task_spinner(), "")
 
     def test_missing_working_directory_reports_failure(self):
         self.assertEqual(
