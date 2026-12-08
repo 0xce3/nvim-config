@@ -11,9 +11,13 @@ import sys
 import time
 from pathlib import Path
 
-WINDOW_SPINNER_FORMAT = "#{?@nvim_task_spinner, #[fg=#fabd2f]#{@nvim_task_spinner},} "
-WINDOW_STATUS_FORMAT = "#[fg=#928374,bg=#282828] ○ #I:#W" + WINDOW_SPINNER_FORMAT
-WINDOW_STATUS_CURRENT_FORMAT = "#[fg=#83a598,bg=#282828,bold] ● #I:#W" + WINDOW_SPINNER_FORMAT
+WINDOW_SPINNER_FORMAT = "#{?@nvim_task_spinner, #{@nvim_task_spinner},} "
+WINDOW_STATUS_FORMAT = (
+    "#[fg=#a89984,bg=#3c3836,nobold] #I:#W" + WINDOW_SPINNER_FORMAT
+)
+WINDOW_STATUS_CURRENT_FORMAT = (
+    "#[fg=#282828,bg=#fabd2f,bold] #I:#W" + WINDOW_SPINNER_FORMAT
+)
 SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
 
@@ -204,22 +208,16 @@ def configure_lifecycle(session):
 def configure_status(session):
     """Render the tmux statusline above the editor and terminal windows."""
     tmux("set-option", "-s", "focus-events", "on")
+    # Restore the inherited format for sessions opened with the two-row preview.
+    tmux("set-option", "-u", "-t", session, "status-format")
     settings = (
         ("status", "on"),
         ("status-position", "top"),
-        ("status-justify", "centre"),
-        ("status-style", "bg=#282828,fg=#a89984"),
-        ("status-left-length", "80"),
-        ("status-right-length", "72"),
-        (
-            "status-left",
-            "#[fg=#282828,bg=#fabd2f,bold] 󰆍 #{p12:window_name}"
-            "#[fg=#fabd2f,bg=#282828]#{p64:}",
-        ),
-        (
-            "status-right",
-            "#[fg=#83a598,bg=#282828]#{p-66:}#[fg=#83a598,bold]%H:%M ",
-        ),
+        ("status-justify", "left"),
+        ("window-status-separator", " "),
+        ("status-style", "bg=#32302f,fg=#a89984"),
+        ("status-left", ""),
+        ("status-right", "#[fg=#83a598,bold] %H:%M "),
     )
     for option, value in settings:
         tmux("set-option", "-t", session, option, value)

@@ -80,6 +80,17 @@ local function project_header()
   return table.concat(lines, "\n")
 end
 
+local function buffer_tab_highlight(self, attributes)
+  if self.tab_type == "buffer_active" then
+    attributes.bg = "#3b504a"
+    attributes.fg = "#c1d5cd"
+  else
+    attributes.bg = "#3c3836"
+    attributes.fg = "#a89984"
+  end
+  return attributes
+end
+
 return {
   {
   "AstroNvim/astroui",
@@ -117,32 +128,19 @@ return {
           file_icon = {
             hl = function(self)
               local attributes = require("astroui.status.hl").file_icon("tabline")(self) or {}
-              if self.tab_type == "buffer_active" then
-                attributes.bg = "#3c3836"
-                attributes.underline = true
-                attributes.sp = "#ebdbb2"
-              end
-              attributes.fg = "#ebdbb2"
-              return attributes
+              return buffer_tab_highlight(self, attributes)
             end,
           },
           hl = function(self)
-            local active = self.tab_type == "buffer_active"
             local attributes = require("astroui.status.hl").get_attributes(self.tab_type)
-            if active then
-              attributes.bg = "#3c3836"
-              attributes.underline = true
-              attributes.sp = "#ebdbb2"
-            end
-            attributes.fg = "#ebdbb2"
-            attributes.bold = false
-            return attributes
+            attributes.bold = self.tab_type == "buffer_active"
+            attributes.italic = false
+            return buffer_tab_highlight(self, attributes)
           end,
           close_button = {
             hl = function(self)
               local attributes = require("astroui.status.hl").get_attributes(self.tab_type .. "_close")
-              attributes.fg = "#ebdbb2"
-              return attributes
+              return buffer_tab_highlight(self, attributes)
             end,
           },
         },

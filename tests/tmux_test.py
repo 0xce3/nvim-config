@@ -96,20 +96,17 @@ class TmuxTest(unittest.TestCase):
             ).stdout.strip(),
             "top",
         )
-        self.assertIn(
-            "window_name",
-            module.tmux("show-option", "-v", "-t", self.session, "status-left").stdout,
-        )
+        for option, value in (("status-justify", "left"), ("window-status-separator", " ")):
+            self.assertEqual(
+                module.tmux("show-option", "-Av", "-t", self.session, option).stdout.rstrip("\n"),
+                value,
+            )
         self.assertEqual(
-            len(
-                module.tmux(
-                    "display-message", "-p", "-t", self.session, "#{p64:}"
-                ).stdout.rstrip("\n")
-            ),
-            64,
+            module.tmux("show-option", "-v", "-t", self.session, "status-left").stdout.strip(),
+            "",
         )
         self.assertIn(
-            "○",
+            "bg=#3c3836",
             module.tmux(
                 "show-window-options",
                 "-v",
@@ -119,7 +116,7 @@ class TmuxTest(unittest.TestCase):
             ).stdout,
         )
         self.assertIn(
-            "●",
+            "bg=#fabd2f",
             module.tmux(
                 "show-window-options",
                 "-v",
