@@ -45,7 +45,6 @@ vim.opt.rtp:prepend(vim.fn.stdpath("data") .. "/site")
 -- Keep normal Vim yanks/deletes local. Use the explicit "+ register mappings
 -- below for the system clipboard so OSC52 cannot shadow the unnamed register.
 vim.opt.clipboard = ""
-vim.keymap.set("n", "q", "<Nop>", { desc = "Disable macro recording" })
 -- Also reject recording started by another mapping or :normal! so completion
 -- cannot stay disabled behind the unmapped stop key.
 vim.api.nvim_create_autocmd("RecordingEnter", {
