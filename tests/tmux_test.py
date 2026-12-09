@@ -169,6 +169,12 @@ class TmuxTest(unittest.TestCase):
             ["1:nvim", "2:tasks", "3:bash", "4:serial", "5:pytest"],
         )
         self.assertEqual(
+            module.tmux("show-option", "-sv", "terminal-features")
+            .stdout.splitlines()
+            .count("xterm*:sync"),
+            1,
+        )
+        self.assertEqual(
             len(
                 module.tmux(
                     "list-sessions", "-F", "#{session_name}"

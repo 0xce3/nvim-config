@@ -19,6 +19,7 @@ WINDOW_STATUS_CURRENT_FORMAT = (
     "#[fg=#282828,bg=#fabd2f,bold] #I:#W" + WINDOW_SPINNER_FORMAT
 )
 SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+SYNC_FEATURE = "xterm*:sync"
 
 
 def tmux(*args, check=True):
@@ -208,6 +209,10 @@ def configure_lifecycle(session):
 def configure_status(session):
     """Render the tmux statusline above the editor and terminal windows."""
     tmux("set-option", "-s", "focus-events", "on")
+    # Synchronized output stops the cursor flickering on frequent status redraws.
+    # tmux reads terminal features on attach, so set this before attaching.
+    if SYNC_FEATURE not in tmux("show-option", "-sv", "terminal-features").stdout.splitlines():
+        tmux("set-option", "-sa", "terminal-features", SYNC_FEATURE)
     # Restore the inherited format for sessions opened with the two-row preview.
     tmux("set-option", "-u", "-t", session, "status-format")
     settings = (
