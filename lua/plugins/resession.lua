@@ -19,6 +19,14 @@ return {
             return
           end
         end
+
+        -- An empty session can restore a window without a tabline entry.
+        local listed = vim.tbl_filter(function(buf) return vim.fn.buflisted(buf) == 1 end, vim.t.bufs or {})
+        if #listed == 0 then
+          vim.bo.buflisted = true
+          vim.t.bufs = { vim.api.nvim_get_current_buf() }
+          vim.api.nvim_exec_autocmds("User", { pattern = "AstroBufsUpdated", modeline = false })
+        end
       end
 
       local function reload_blank_file_buffers()

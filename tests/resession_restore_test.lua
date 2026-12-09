@@ -10,8 +10,11 @@ local function restore()
 end
 
 local empty = vim.api.nvim_get_current_buf()
+vim.t.bufs = { empty } -- AstroCore can restore the placeholder's ID without listing it.
+vim.bo.buflisted = false
 restore()
 assert(vim.api.nvim_get_current_buf() == empty, "no file should be opened without restored buffers")
+assert(vim.bo.buflisted and vim.deep_equal(vim.t.bufs, { empty }), "the empty buffer should appear as Untitled")
 
 local path = vim.fn.tempname()
 vim.fn.writefile({ "restored file contents" }, path)
