@@ -352,13 +352,26 @@ ensure_devcontainer_running() {
   fi
 
   step "creating devcontainer" "$root"
-  local dc_cmd
-  dc_cmd="$(devcontainer_cmd)"
-  script -qefc "$dc_cmd up --workspace-folder $(quote "$root")" /dev/null 2>&1 | tee "$startup_log_host" >&2
+  run_devcontainer_up >&2 || return "$?"
 
   container="$(find_devcontainer_container)" || return "$?"
   [[ -n "$container" ]] || die "devcontainer started, but no matching running container was found"
   printf '%s\n' "$container"
+}
+
+run_devcontainer_up() {
+  local dc_cmd create_cmd workspace_label
+  dc_cmd="$(devcontainer_cmd)"
+  create_cmd="$dc_cmd up --workspace-folder $(quote "$root")"
+  # Match VS Code's UNC workspace identity without changing Linux bind mounts.
+  if [[ -n "${WSL_DISTRO_NAME:-}" && "$root" != /mnt/* ]]; then
+    workspace_label="\\\\wsl.localhost\\${WSL_DISTRO_NAME}${root//\//\\}"
+    create_cmd+=" --id-label $(quote "devcontainer.local_folder=$workspace_label")"
+    create_cmd+=" --id-label $(quote "devcontainer.config_file=$(devcontainer_json)")"
+  fi
+  local arg
+  for arg in "$@"; do create_cmd+=" $(quote "$arg")"; done
+  script -qefc "$create_cmd" /dev/null 2>&1 | tee "$startup_log_host"
 }
 
 run_post_start_command() {
@@ -751,14 +764,12 @@ case "$action" in
     container="${container:-$(ensure_devcontainer_running)}"
     ;;
   up|reopen)
-    dc_cmd="$(devcontainer_cmd)"
-    script -qefc "$dc_cmd up --workspace-folder $(quote "$root")" /dev/null 2>&1 | tee "$startup_log_host"
+    run_devcontainer_up
     container="${container:-$(find_devcontainer_container)}"
     [[ -n "$container" ]] || container="$(choose_container)"
     ;;
   rebuild)
-    dc_cmd="$(devcontainer_cmd)"
-    script -qefc "$dc_cmd up --workspace-folder $(quote "$root") --remove-existing-container" /dev/null 2>&1 | tee "$startup_log_host"
+    run_devcontainer_up --remove-existing-container
     container="${container:-$(find_devcontainer_container)}"
     [[ -n "$container" ]] || container="$(choose_container)"
     ;;
