@@ -502,7 +502,14 @@ return {
 
         local without_comments = table.concat(out)
         local without_trailing_commas = without_comments:gsub(",%s*([}%]])", "%1")
-        return vim.json.decode(without_trailing_commas)
+        local config = vim.json.decode(without_trailing_commas)
+        if type(config) == "table" and type(config.tasks) == "table" then
+          local tasks_config = vim.islist(config.tasks) and config or config.tasks
+          if type(tasks_config.tasks) == "table" and tasks_config.inputs == nil then
+            tasks_config.inputs = {}
+          end
+        end
+        return config
       end
 
       local task_root = find_task_root()
